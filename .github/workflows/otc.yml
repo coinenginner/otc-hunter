@@ -1,0 +1,37 @@
+name: OTC Hunter
+
+on:
+  schedule:
+    # Piyasa kapandiktan sonra, hafta ici gunde bir kez (UTC)
+    - cron: "40 21 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "scan veya backtest"
+        default: "backtest"
+
+permissions:
+  contents: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Calistir
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+        run: python hunter.py ${{ github.event.inputs.mode || 'scan' }}
+      - name: Sonuclari kaydet
+        run: |
+          git config user.name "otc-hunter"
+          git config user.email "bot@users.noreply.github.com"
+          git add docs
+          git diff --cached --quiet || (git commit -m "sonuclari guncelle" && git pull --rebase && git push)
