@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OTC Pre-Breakout Hunter</title>
+<style>
+:root{--bg:#0b0f17;--card:#141b27;--line:#222c3d;--txt:#e8edf5;--mut:#8b97ab;--up:#2ecc8f;--dn:#ff5d6c;--acc:#5b9dff;--warn:#f5b84a}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:760px;padding:16px 16px 48px;background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1{font-size:22px;margin:6px 0 2px}h2{font-size:17px;margin:28px 0 10px}
+.sub{color:var(--mut);font-size:13px}a{color:var(--acc)}
+.banner{background:#2a2112;border:1px solid #5a4516;color:#f7d98b;padding:12px 14px;border-radius:12px;margin:14px 0;font-size:13.5px}
+.banner.ok{background:#10281d;border-color:#1d5a3b;color:#a6efc8}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.st{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+.st b{display:block;font-size:20px}.st span{font-size:11px;color:var(--mut)}
+.tabs{display:flex;gap:6px;margin:10px 0}
+.tab{flex:1;padding:9px 4px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--mut);font-weight:600;font-size:13px;cursor:pointer}
+.tab.on{background:var(--acc);color:#06101f;border-color:var(--acc)}
+.panel,.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.tk{font-size:20px;font-weight:700}.nm{color:var(--mut);font-size:12.5px}.price{font-size:18px;font-weight:600}
+.badge{font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px;background:#16324f;color:#8cc2ff}
+.badge.g{background:#10341f;color:var(--up)}.badge.r{background:#3d1820;color:var(--dn)}.badge.a{background:#3a2d0f;color:var(--warn)}
+.fb{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}
+.fb div{font-size:11px;color:var(--mut)}.fb i{display:block;height:5px;border-radius:5px;background:#1d2636;margin-top:3px;overflow:hidden}
+.fb i s{display:block;height:100%;background:var(--acc)}.fb .na{opacity:.5}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{font-size:12px;padding:3px 9px;border-radius:8px;background:#1b2434;color:#c5cfdf}
+.chip.w{background:#3a2d0f;color:var(--warn)}.chip.d{background:#3d1820;color:#ff9aa5}
+.plan{margin-top:10px;padding:10px;border-radius:10px;background:#101722;font-size:12.5px;color:#c5cfdf;line-height:1.6}
+.empty{color:var(--mut);padding:18px;text-align:center;border:1px dashed var(--line);border-radius:12px}
+.ctl{display:flex;gap:8px;margin:6px 0}.ctl select{flex:1;padding:9px;border-radius:10px;background:#101722;color:var(--txt);border:1px solid var(--line);font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{padding:7px 4px;text-align:right;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:600;font-size:11px}.up{color:var(--up)}.dn{color:var(--dn)}
+.note{color:var(--mut);font-size:12px;margin-top:10px}
+</style>
+</head>
+<body>
+<h1>OTC Pre-Breakout Hunter</h1>
+<div class="sub">ABD OTC · erken birikim tarayicisi</div>
+<div class="sub" id="stamp" style="margin-top:4px">Yukleniyor...</div>
+<div class="banner" id="verdict"></div>
+<div class="stats" id="stats"></div>
+
+<h2>Pozisyon planlayici</h2>
+<div class="panel"><div class="ctl">
+<select id="amt"><option>1000</option><option selected>2000</option><option>3000</option><option>4000</option><option>5000</option></select>
+<select id="risk"><option value="0.005" selected>Risk %0.5</option><option value="0.01">Risk %1</option></select></div>
+<div class="sub">Tutar: ayrilan sermaye. Risk: bu sermayenin kaybetmeyi goze aldigin yuzdesi. Her plan simulasyondur, islem yapmaz.</div></div>
+
+<h2>Adaylar</h2>
+<div class="tabs"><button class="tab on" data-t="q"></button><button class="tab" data-t="a"></button><button class="tab" data-t="h"></button></div>
+<div id="list"></div>
+
+<h2>Son sinyaller</h2><div class="panel" id="hist"></div>
+<h2>Backtest</h2><div class="panel" id="bt"></div>
+<div class="note">Yatirim tavsiyesi degildir. Skor sinyal gucunu gosterir, basari olasiligini degil. VERI YOK: bid/ask spread, piyasa degeri, float, OTC segmenti (QX/QB/Pink), haber/katalizor, sosyal medya. Bunlar ucretli/lisansli veri gerektirir. Gercek islem yapma karari ve emir tipi tamamen sana aittir; likit olmayan hissede market emri kullanma.</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const n=(x,d)=>x==null?"-":Number(x).toFixed(d==null?2:d);
+async function load(f){try{const r=await fetch(f+"?t="+Date.now());if(!r.ok)throw 0;return await r.json()}catch(e){return null}}
+let D=null,BT=null,TAB="q";
+function spark(a){if(!a||a.length<2)return"";const w=100,h=30,mn=Math.min(...a),mx=Math.max(...a),sp=(mx-mn)||1;
+ const p=a.map((v,i)=>(i*w/(a.length-1)).toFixed(1)+","+(h-3-(v-mn)/sp*(h-6)).toFixed(1)).join(" ");
+ return'<svg width="'+w+'" height="'+h+'"><polyline fill="none" stroke="'+(a[a.length-1]>=a[0]?"#2ecc8f":"#ff5d6c")+'" stroke-width="2" points="'+p+'"/></svg>'}
+function plan(it){
+  const amt=+$("#amt").value,rp=+$("#risk").value,entry=it.price*(1+0.02);
+  const dist=Math.max(1.5*(it.atr||0),0.06*entry),stop=entry-dist;
+  const byRisk=amt*rp/dist,byAmt=amt/entry,byLiq=0.05*(it.dollar_vol||0)/entry;
+  const sh=Math.floor(Math.max(0,Math.min(byRisk,byAmt,byLiq)));
+  const bind=sh===Math.floor(byLiq)?"likidite":sh===Math.floor(byRisk)?"risk butcesi":"tutar";
+  if(sh<1)return'<div class="plan">Bu ayarlarla uygun pozisyon cikmiyor (risk butcesi veya likidite cok dusuk).</div>';
+  const pos=sh*entry,cost=pos*0.04;
+  return'<div class="plan"><b>Hipotetik plan</b> (varsayim: giris +%2 kayma, spread/kayma maliyeti %4, bid/ask verisi yok)<br>'+
+   "Giris limiti ~$"+n(entry,4)+" · Adet "+sh.toLocaleString("en-US")+" · Tutar $"+Math.round(pos).toLocaleString("en-US")+" ("+bind+" siniri)<br>"+
+   "Stop ~$"+n(stop,4)+" · Olasi kayip ~$"+Math.round(sh*dist+cost)+" · Hedef 1 ~$"+n(entry+2*dist,4)+" (+$"+Math.round(sh*2*dist-cost)+", R/R 2.0) · Hedef 2 ~$"+n(entry+3.5*dist,4)+" (R/R 3.5)<br>"+
+   '<span class="sub">Stop emri garanti degildir, dusuk likiditede daha asagidan gerceklesebilir. Sadece limit emir kullan.</span></div>'}
+function card(it){
+  const b=it.breakdown||{},mx={A:20,B:15,C:15,D:10,F:10,G:10},fac=["A","B","C","D","E","F","G","H"],lab={A:"Hacim",B:"Sikisma",C:"Teknik",D:"Momentum",E:"Katalizor",F:"Disclosure",G:"Likidite",H:"Sosyal"};
+  const fb=fac.map(k=>mx[k]?'<div>'+lab[k]+" "+(b[k]==null?0:b[k])+"/"+mx[k]+"<i><s style='width:"+((b[k]||0)/mx[k]*100)+"%'></s></i></div>":'<div class="na">'+lab[k]+"<br>VERI YOK</div>").join("");
+  const dc=it.dilution==null?"a":it.dilution>=70?"r":it.dilution>=40?"a":"g";
+  const chips=['<span class="chip">Hacim x'+n(it.rvol20,1)+' (50g x'+n(it.rvol50,1)+")</span>",'<span class="chip">5g '+n(it.ret5,1)+"% · 10g "+n(it.ret10,1)+"%</span>",
+   '<span class="chip">$ hacim '+Math.round(it.dollar_vol||0).toLocaleString("en-US")+"</span>",'<span class="chip">CMF '+n(it.cmf)+(it.obv_up?" · OBV artiyor":"")+"</span>"];
+  (it.flags||[]).forEach(f=>chips.push('<span class="chip w">'+esc(f)+"</span>"));
+  return'<div class="card"><div class="row"><div><div class="tk"><a href="https://finance.yahoo.com/quote/'+encodeURIComponent(it.ticker)+'" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">'+esc(it.ticker)+'</a></div><div class="nm">'+esc(it.name)+'</div></div><div style="text-align:right"><div class="price">$'+n(it.price,4)+"</div>"+spark(it.spark)+"</div></div>"+
+   '<div class="row" style="margin-top:8px"><span class="badge'+(it.alert?" g":"")+'">'+esc(it.class)+' · '+it.score+'</span><span class="badge '+dc+'">Seyrelme '+(it.dilution==null?"BILINMIYOR":it.dilution+"/100")+"</span></div>"+
+   '<div class="fb">'+fb+'</div><div class="chips">'+chips.join("")+'</div><div class="sub" style="margin-top:8px">Guven: '+esc(it.confidence)+" · "+it.nsig+"/7 bagimsiz sinyal · "+esc((it.dilution_notes||[]).join("; "))+"</div>"+plan(it)+"</div>"}
+function renderList(){
+  const it=(D&&D.items)||[],q=it.filter(x=>x.quiet),a=it.filter(x=>x.alert),h=it.filter(x=>(x.dilution!=null&&x.dilution>=70)||x.overext5||x.dilution==null);
+  const t=document.querySelectorAll(".tab[data-t]");
+  t[0].textContent="Sessiz birikim ("+q.length+")";t[1].textContent="Alarm ("+a.length+")";t[2].textContent="Riskli ("+h.length+")";
+  t.forEach(b=>b.className="tab"+(b.dataset.t===TAB?" on":""));
+  const s=TAB==="q"?q:TAB==="a"?a:h;
+  $("#list").innerHTML=s.length?s.map(card).join(""):'<div class="empty">'+(D?"Bu listede su an hisse yok.":"Henuz tarama sonucu yok. Actions sekmesinden otc_scan calistir.")+"</div>"}
+function renderStats(){
+  const d=D||{};const c=[["Taranan",d.scanned],["Sessiz birikim",d.quiet],["Alarm",d.alerts],["Yuksek seyrelme",d.high_dilution],["Ort. hacim x",d.avg_rvol],["Yeni katalizor","VERI YOK"]];
+  $("#stats").innerHTML=c.map(x=>'<div class="st"><b>'+(x[1]==null?"-":x[1])+"</b><span>"+x[0]+"</span></div>").join("")}
+function renderHist(){
+  const h=((D&&D.history)||[]).slice().reverse().slice(0,30);
+  $("#hist").innerHTML=h.length?"<table><tr><th>Hisse</th><th>Tarih</th><th>Sinyal $</th><th>Simdi $</th><th>Fark</th></tr>"+h.map(x=>"<tr><td><b>"+esc(x.ticker)+"</b></td><td>"+esc(x.date.slice(5))+"</td><td>"+n(x.price,4)+"</td><td>"+n(x.now,4)+"</td><td class='"+(x.ret==null?"":x.ret>=0?"up":"dn")+"'>"+(x.ret==null?"-":(x.ret>0?"+":"")+x.ret+"%")+"</td></tr>").join("")+"</table>":'<div class="empty">Henuz kayitli sinyal yok.</div>'}
+function renderBT(){
+  if(!BT){$("#bt").innerHTML='<div class="empty">Backtest yok. Actions sekmesinden otc_backtest calistir.</div>';return}
+  const f=(x,k)=>x[k]==null?"-":x[k];
+  $("#bt").innerHTML='<div class="sub">'+BT.days.toLocaleString("en-US")+" gun-hisse. r1..r20: sinyalden sonra ortalama getiri % (maliyet %"+Math.round(BT.cost*100)+" dusuldu). MFE: 10 gun icinde en az %20 / %50 zirve yapma orani. MAE: ortalama en kotu dusus.</div><div style='overflow-x:auto'><table><tr><th>Strateji</th><th>N</th><th>r5</th><th>r10</th><th>r20</th><th>MFE20</th><th>MFE50</th><th>MAE</th></tr>"+
+   BT.rows.map(x=>"<tr><td>"+esc(x.name)+"</td><td>"+x.n+"</td><td>"+f(x,"r5")+"</td><td class='"+(x.r10>0?"up":"dn")+"'>"+f(x,"r10")+"</td><td>"+f(x,"r20")+"</td><td>"+f(x,"mfe20")+"</td><td>"+f(x,"mfe50")+"</td><td>"+f(x,"mae")+"</td></tr>").join("")+"</table></div>"+
+   '<div class="note">Yari-donem testi (r10): '+Object.entries(BT.halves||{}).map(([k,v])=>k+": "+f(v[0],"r10")+" / "+f(v[1],"r10")).join(" · ")+". Evren bugun listede kalan hisselerdir (survivorship bias), SEC/seyrelme filtresi backtest'te yok.</div>"}
+function verdict(){
+  const v=$("#verdict");
+  if(!BT){v.textContent="Backtest henuz calistirilmadi. Dogrulanmis sonuc olmadan bu liste sadece arastirma baslangicidir.";return}
+  const q=BT.rows.find(r=>r.name.startsWith("SESSIZ")),base=BT.rows[0];
+  if(!q||q.r10==null){v.textContent="Sessiz birikim stratejisinde yeterli sinyal yok, sonuc dogrulanamadi.";return}
+  if(q.r10>0&&q.r10>base.r10){v.className="banner ok";v.textContent="Backtest: sessiz birikim listesi 10 gunde ortalama %"+q.r10+" (taban %"+base.r10+"). Yine de gecmis performans gelecegi garanti etmez; iki yari donemde de tutarli mi diye alttaki teste bak."}
+  else v.textContent="Backtest: sessiz birikim listesi maliyet sonrasi 10 gunde ortalama %"+q.r10+" (taban %"+base.r10+"). Dogrulanmis bir avantaj yok; liste arastirma baslangicidir, al-sat sinyali degildir."}
+(async()=>{
+  D=await load("otc_data.json");BT=await load("otc_backtest.json");
+  if(D&&D.generated_at){const d=new Date(D.generated_at);$("#stamp").textContent="Son tarama: "+d.toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",dateStyle:"medium",timeStyle:"short"})+" (TR) · "+D.universe+" OTC hisse filtreden gecti · FIYAT VERISI: Yahoo (gecikmeli olabilir)"}
+  else $("#stamp").textContent="Henuz tarama yapilmadi";
+  document.querySelectorAll(".tab[data-t]").forEach(b=>b.onclick=()=>{TAB=b.dataset.t;renderList()});
+  $("#amt").onchange=$("#risk").onchange=renderList;
+  verdict();renderStats();renderList();renderHist();renderBT();
+})();
+</script>
+</body>
+</html>
